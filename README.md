@@ -67,7 +67,9 @@ pio run -e dashboard -t upload
 ```
 
 - Våkner hvert 30. minutt, ikke mellom 23:00 og 06:00 (Europe/Oslo, klokka fra NTP).
-- Veksler vær/kalender annenhver gang. Knapper: **D1** neste skjerm, **D2** vær, **D4** kalender (tvinger oppdatering).
+- Veksler vær/kalender annenhver gang. Knapper (tvinger oppdatering, også om natten):
+  **KEY1** (D1) neste skjerm, **KEY2** (D2) værstasjon, **KEY3** (D4) ukekalender.
+  **RESET** starter kortet på nytt og henter skjermen det står for tur.
 - Oppdaterer bare skjermen hvis bildet (SHA-256) er endret fra det som vises. Fordi skjermene
   veksler, blir det i praksis en oppdatering hver gang – sjekken sparer refresh ved tvungne/gjentatte hentinger.
 - Batterispenning logges seriellt, sendes som `?bat=<mV>` og tegnes som «Batteri NN %» på værskjermen.

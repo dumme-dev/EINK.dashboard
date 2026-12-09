@@ -4,7 +4,7 @@
 // - Oppdatering hvert 30. minutt, ingen oppdatering 23:00–06:00 (Europe/Oslo)
 // - Veksler mellom værskjerm og ukekalender annenhver oppdatering
 // - Knapper vekker og tvinger oppdatering:
-//     D1: neste skjerm   D2: værstasjon   D4: ukekalender
+//     KEY1 (D1): neste skjerm   KEY2 (D2): værstasjon   KEY3 (D4): ukekalender
 // - Batterispenning logges seriellt, sendes som ?bat=<mV> og tegnes på værskjermen
 
 #include <Arduino.h>
