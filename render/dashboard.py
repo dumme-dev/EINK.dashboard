@@ -233,6 +233,37 @@ def calendar_context(events, now: datetime) -> dict:
     }
 
 
+# ---------------------------------------------------------------- nattskjerm
+def night_context(w: dict, events, now: datetime) -> dict:
+    """Vises 23–06. Om kvelden gjelder den i morgen, etter midnatt samme dag."""
+    day = now.date() if now.hour < 12 else now.date() + timedelta(days=1)
+    d = next((x for x in w["days"] if x["date"] == day), w["days"][-1])
+    desc, icon = norsk.wmo(d["code"], True)
+
+    d0 = datetime.combine(day, time(0), OSLO)
+    d1 = d0 + timedelta(days=1)
+    items = []
+    for ev in events:
+        if ev.all_day:
+            if ev.start <= day < ev.end:
+                items.append((0, "Hele dagen", ev.title))
+        elif ev.start < d1 and ev.end > d0:
+            t = ev.start.strftime("%H:%M") if ev.start >= d0 else "Fortsetter"
+            items.append((ev.start.timestamp(), t, ev.title))
+    items.sort(key=lambda t: t[0])
+    shown = items[:7]
+    return {
+        "day_label": "I dag" if day == now.date() else "I morgen",
+        "date": norsk.long_date(day),
+        "icon": icon, "desc": desc,
+        "tmax": norsk.temp(d["tmax"]), "tmin": norsk.temp(d["tmin"]), "precip": norsk.num(d["precip"]),
+        "rise": d["sunrise"].strftime("%H:%M"), "set": d["sunset"].strftime("%H:%M"),
+        "events": [{"time": t, "title": n} for _, t, n in shown],
+        "more": len(items) - len(shown),
+        "updated": now.strftime("%H:%M"),
+    }
+
+
 # ---------------------------------------------------------------- rendring
 def render_pngs(pages: dict[str, str], out: Path) -> dict[str, Path]:
     from playwright.sync_api import sync_playwright
@@ -276,8 +307,9 @@ def main() -> None:
         print("Kalender: bruker demoavtaler (ICAL_URL ikke satt)")
         events = data_calendar.sample_events(monday)
     else:
-        events = data_calendar.events_between(ics, monday, monday + timedelta(days=7))
-        print(f"Kalender: {len(events)} avtaler denne uka")
+        # 8 dager, så nattskjermen søndag kveld også ser mandagen
+        events = data_calendar.events_between(ics, monday, monday + timedelta(days=8))
+        print(f"Kalender: {len(events)} avtaler")
 
     pages = {
         "weather": env.get_template("weather.html").render(
@@ -285,6 +317,8 @@ def main() -> None:
             **weather_context(weather, now, None if args.production else "Batteri 87 %")),
         "calendar": env.get_template("calendar.html").render(
             assets=ASSETS.resolve().as_uri(), **calendar_context(events, now)),
+        "night": env.get_template("night.html").render(
+            assets=ASSETS.resolve().as_uri(), g=norsk.glyph, **night_context(weather, events, now)),
     }
 
     key_txt = os.environ.get("IMAGE_KEY", "").strip()

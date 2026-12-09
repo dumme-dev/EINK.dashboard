@@ -43,7 +43,9 @@ static const int BAT_X = 600, BAT_Y = 232, BAT_W = 180, BAT_H = 20;
 #define BTN_WEATHER 3  // D2
 #define BTN_CALENDAR 5 // D4
 
-static const char *SCREENS[] = {"weather", "calendar"};
+static const char *SCREENS[] = {"weather", "calendar", "night"};
+static const int NIGHT = 2;
+static const uint32_t NIGHT_RETURN_SECONDS = 5 * 60;  // etter knappetrykk om natten
 
 // ---------------------------------------------------------------- RTC-minne (overlever deep sleep)
 RTC_DATA_ATTR uint32_t bootCount = 0;
@@ -98,7 +100,8 @@ static bool isNight(time_t t) {
   return lt.tm_hour >= NIGHT_START || lt.tm_hour < NIGHT_END;
 }
 
-// Sekunder til neste oppvåkning, med nattpause.
+// Sekunder til neste oppvåkning. Om kvelden: våkne kl. 23:00 for nattskjermen.
+// Om natten: sov til 06:00.
 static uint64_t secondsUntilNextWake(uint32_t minutes) {
   if (!timeValid()) return minutes * 60ULL;
   time_t now = time(nullptr);
@@ -106,8 +109,12 @@ static uint64_t secondsUntilNextWake(uint32_t minutes) {
   if (isNight(target)) {
     struct tm lt;
     localtime_r(&now, &lt);
-    if (lt.tm_hour >= NIGHT_END) lt.tm_mday += 1;  // neste morgen
-    lt.tm_hour = NIGHT_END;
+    if (!isNight(now)) {
+      lt.tm_hour = NIGHT_START;                     // i kveld kl. 23:00
+    } else {
+      if (lt.tm_hour >= NIGHT_END) lt.tm_mday += 1;  // neste morgen
+      lt.tm_hour = NIGHT_END;
+    }
     lt.tm_min = 0;
     lt.tm_sec = 30;
     lt.tm_isdst = -1;
@@ -116,8 +123,7 @@ static uint64_t secondsUntilNextWake(uint32_t minutes) {
   return (uint64_t)max<time_t>(60, target - now);
 }
 
-[[noreturn]] static void goToSleep(uint32_t minutes) {
-  uint64_t s = secondsUntilNextWake(minutes);
+[[noreturn]] static void goToSleep(uint64_t s) {
   Serial.printf("Sover i %llu min\n", s / 60);
   Serial.flush();
   WiFi.disconnect(true);
@@ -249,7 +255,15 @@ void setup() {
     uint64_t st = esp_sleep_get_ext1_wakeup_status();
     if (st & (1ULL << BTN_WEATHER)) screen = 0;
     else if (st & (1ULL << BTN_CALENDAR)) screen = 1;
-    else screen = (shownScreen < 0) ? nextScreen : (shownScreen ^ 1);
+    else screen = (shownScreen == 0 || shownScreen == 1) ? (shownScreen ^ 1) : nextScreen;
+  }
+  bool night = timeValid() && isNight(time(nullptr));
+  if (!forced && night) {
+    if (shownScreen == NIGHT) {
+      Serial.println("Natt – nattskjermen vises allerede");
+      goToSleep(secondsUntilNextWake(UPDATE_MINUTES));
+    }
+    screen = NIGHT;
   }
   Serial.printf("\nOppstart #%lu, årsak %d, skjerm %s%s\n", (unsigned long)bootCount, (int)cause,
                 SCREENS[screen], forced ? " (tvunget)" : "");
@@ -258,14 +272,12 @@ void setup() {
   int batMv = (int)(vbat * 1000);
   Serial.printf("Batteri: %.3f V (%d %%)\n", vbat, batteryPercent(vbat));
 
-  if (!forced && timeValid() && isNight(time(nullptr))) {
-    Serial.println("Natt – ingen oppdatering");
-    goToSleep(UPDATE_MINUTES);
-  }
+  // Ved feil: prøv igjen om 10 min (også om natten hvis nattskjermen mangler)
+  const uint64_t retry = (screen == NIGHT) ? RETRY_MINUTES * 60ULL : secondsUntilNextWake(RETRY_MINUTES);
 
   if (!connectWifi()) {
     Serial.println("Wi-Fi feilet");
-    goToSleep(RETRY_MINUTES);
+    goToSleep(retry);
   }
   syncTime();
 
@@ -282,14 +294,18 @@ void setup() {
   WiFi.disconnect(true);
   WiFi.mode(WIFI_OFF);
 
+  // Neste oppvåkning: etter knappetrykk om natten går vi tilbake til nattskjermen om 5 min
+  const bool nightNow = timeValid() && isNight(time(nullptr));
+  const uint64_t next = (screen != NIGHT && nightNow) ? NIGHT_RETURN_SECONDS : secondsUntilNextWake(UPDATE_MINUTES);
+  if (screen != NIGHT) nextScreen = screen ^ 1;
+
   if (code == 304) {
     Serial.println("Uendret (304)");
-    nextScreen = screen ^ 1;
-    goToSleep(UPDATE_MINUTES);
+    goToSleep(next);
   }
   if (code != 200 || !decode(buf, len, plain)) {
     Serial.printf("Nedlasting/dekoding feilet (kode %d, %u byte)\n", code, (unsigned)len);
-    goToSleep(RETRY_MINUTES);
+    goToSleep(retry);
   }
 
   uint8_t hash[32] = {0};
@@ -305,8 +321,7 @@ void setup() {
     shownScreen = screen;
     strlcpy(shownEtag, etag.c_str(), sizeof(shownEtag));
   }
-  nextScreen = screen ^ 1;
-  goToSleep(UPDATE_MINUTES);
+  goToSleep(next);
 }
 
 void loop() {}

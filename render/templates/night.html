@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="no"><head><meta charset="utf-8">
+<style>
+{% include "base.css" %}
+#left { position: absolute; left: 0; top: 0; width: 400px; height: 480px; background: #000; color: #fff;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#left .moon { font-size: 150px; height: 190px; line-height: 190px; }
+#left h1 { font-size: 60px; font-weight: 800; letter-spacing: -1px; margin-top: 4px; }
+#left .sub { font-size: 22px; font-weight: 600; margin-top: 10px; }
+#right { position: absolute; left: 400px; top: 0; width: 400px; height: 480px; padding: 22px 26px; }
+#right .lbl { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+#right .date { font-size: 26px; font-weight: 800; margin-top: 2px; }
+#wx { display: flex; align-items: center; gap: 18px; margin-top: 14px; }
+#wx .icon { font-size: 64px; width: 84px; text-align: center; }
+#wx .desc { font-size: 20px; font-weight: 700; }
+#wx .mm { font-size: 30px; font-weight: 800; margin-top: 2px; }
+#wx .mm .min { font-weight: 400; }
+#facts { display: flex; gap: 18px; margin-top: 12px; font-size: 16px; font-weight: 600; }
+#facts .wi { font-size: 17px; margin-right: 4px; }
+hr { border: none; border-top: 2px solid #000; margin: 18px 0 12px; }
+.ev { display: flex; gap: 10px; font-size: 17px; line-height: 22px; margin-top: 7px; }
+.ev .t { width: 112px; white-space: nowrap; font-weight: 800; flex-shrink: 0; }
+.ev .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.none { font-size: 17px; margin-top: 8px; }
+.upd { position: absolute; right: 16px; bottom: 10px; font-size: 11px; }
+</style></head>
+<body>
+<div id="left">
+  {% for x, y, s in [(60,70,6),(320,110,4),(70,440,4),(330,400,6),(200,40,3),(40,250,3),(360,260,3)] %}
+    <div style="position:absolute; left:{{ x }}px; top:{{ y }}px; width:{{ s }}px; height:{{ s }}px; background:#fff; border-radius:50%"></div>
+  {% endfor %}
+  <div class="moon wi">{{ g('wi-night-clear') }}</div>
+  <h1>God natt</h1>
+  <div class="sub">Sover til kl. 06:00</div>
+</div>
+<div id="right">
+  <div class="lbl">{{ day_label }}</div>
+  <div class="date">{{ date }}</div>
+  <div id="wx">
+    <div class="icon wi">{{ icon }}</div>
+    <div>
+      <div class="desc">{{ desc }}</div>
+      <div class="mm">{{ tmax }} <span class="min">/ {{ tmin }}</span></div>
+    </div>
+  </div>
+  <div id="facts">
+    <span><span class="wi">{{ g('wi-raindrop') }}</span>{{ precip }} mm</span>
+    <span><span class="wi">{{ g('wi-sunrise') }}</span>{{ rise }}</span>
+    <span><span class="wi">{{ g('wi-sunset') }}</span>{{ set }}</span>
+  </div>
+  <hr>
+  <div class="lbl">Avtaler</div>
+  {% for e in events %}
+    <div class="ev"><span class="t">{{ e.time }}</span><span class="n">{{ e.title }}</span></div>
+  {% else %}
+    <div class="none">Ingen avtaler</div>
+  {% endfor %}
+  {% if more %}<div class="ev"><span class="t"></span><span class="n">+ {{ more }} til</span></div>{% endif %}
+  <div class="upd">Oppdatert {{ updated }}</div>
+</div>
+</body></html>

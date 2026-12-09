@@ -66,7 +66,9 @@ cd firmware
 pio run -e dashboard -t upload
 ```
 
-- Våkner hvert 30. minutt, ikke mellom 23:00 og 06:00 (Europe/Oslo, klokka fra NTP).
+- Våkner hvert 30. minutt. Kl. 23:00 vises nattskjermen («God natt», vær og avtaler for i morgen),
+  og kortet sover til 06:00 (Europe/Oslo, klokka fra NTP). Etter et knappetrykk om natten går den
+  tilbake til nattskjermen etter 5 minutter.
 - Veksler vær/kalender annenhver gang. Knapper (tvinger oppdatering, også om natten):
   **KEY1** (D1) neste skjerm, **KEY2** (D2) værstasjon, **KEY3** (D4) ukekalender.
   **RESET** starter kortet på nytt og henter skjermen det står for tur.
