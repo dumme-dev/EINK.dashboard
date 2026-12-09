@@ -1,0 +1,14 @@
+# Hemmeligheter
+firmware/include/secrets.h
+.env
+
+# Genererte filer
+out/
+site/
+firmware/data/
+
+# Verktøy
+.venv/
+__pycache__/
+firmware/.pio/
+firmware/.vscode/

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="no"><head><meta charset="utf-8">
+<style>
+{% include "base.css" %}
+/* --- Nå-boks --- */
+#now { left: 8px; top: 8px; width: 300px; height: 250px; }
+#now .top { display: flex; align-items: center; gap: 14px; padding: 14px 16px 0; height: 132px; }
+#now .icon { font-size: 76px; width: 100px; text-align: center; }
+#now .temp { font-size: 72px; font-weight: 800; letter-spacing: -2px; }
+#now .desc { font-size: 20px; font-weight: 700; padding: 0 16px; height: 30px; white-space: nowrap; overflow: hidden; }
+#now .stripe { margin-top: 6px; height: 40px; display: flex; align-items: center; justify-content: space-around;
+               font-size: 16px; font-weight: 700; }
+#now .stripe span.v { background: #fff; padding: 2px 5px; border-radius: 4px; }
+#now .stripe .wi { font-size: 18px; margin-right: 3px; }
+#now .feels { font-size: 17px; padding: 8px 16px 0; }
+#now .feels b { font-weight: 800; }
+
+/* --- Sol/dato-boks --- */
+#sun { left: 316px; top: 8px; width: 204px; height: 250px; padding: 12px 14px; }
+#sun .date { font-size: 21px; font-weight: 800; line-height: 1.15; height: 52px; }
+#sun .row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+#sun .row .wi { font-size: 26px; width: 34px; text-align: center; }
+#sun .row .lbl { font-size: 12px; font-weight: 600; }
+#sun .row .val { font-size: 22px; font-weight: 800; }
+#sun .upd { position: absolute; bottom: 8px; left: 14px; font-size: 11px; }
+
+/* --- Månedskalender --- */
+#month { left: 528px; top: 8px; width: 264px; height: 250px; padding: 8px 10px; }
+#month h2 { font-size: 17px; font-weight: 800; text-align: center; height: 24px; }
+#month table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+#month th { font-size: 11px; font-weight: 700; height: 18px; }
+#month th.wk, #month td.wk { width: 24px; font-size: 10px; font-weight: 400; }
+#month td { text-align: center; font-size: 14px; font-weight: 600; height: 26px; }
+#month td.other { color: #fff; }
+#month td.today span { display: inline-block; width: 26px; height: 24px; line-height: 24px;
+                       background: #000; color: #fff; border-radius: 5px; font-weight: 800; }
+#month td.sun { font-weight: 800; }
+#battery { position: absolute; left: {{ bat.x }}px; top: {{ bat.y }}px; width: {{ bat.w }}px; height: {{ bat.h }}px;
+           font-size: 14px; font-weight: 700; text-align: right; line-height: {{ bat.h }}px; }
+
+/* --- 7-dagers varsel --- */
+#fc { left: 8px; top: 266px; width: 784px; height: 206px; display: flex; }
+#fc .day { flex: 1; border-left: 2px solid #000; text-align: center; padding-top: 6px; }
+#fc .day:first-child { border-left: none; }
+#fc .day.today .name { background: #000; color: #fff; }
+#fc .name { font-size: 16px; font-weight: 800; margin: 0 8px; border-radius: 4px; height: 24px; line-height: 24px; }
+#fc .icon { font-size: 40px; height: 56px; line-height: 56px; }
+#fc .desc { font-size: 12px; font-weight: 600; height: 30px; padding: 0 4px; line-height: 15px;
+            display: flex; align-items: center; justify-content: center; }
+#fc .mm { font-size: 18px; font-weight: 800; margin-top: 4px; }
+#fc .mm .min { font-weight: 400; }
+#fc .pr { font-size: 13px; font-weight: 600; margin-top: 4px; }
+#fc .pr .wi { font-size: 13px; }
+#fc .ss { font-size: 11px; margin-top: 6px; line-height: 14px; }
+#fc .ss .wi { font-size: 12px; width: 16px; display: inline-block; }
+</style></head>
+<body>
+
+<div class="box" id="now">
+  <div class="top">
+    <div class="icon wi">{{ now.icon }}</div>
+    <div class="temp">{{ now.temp }}</div>
+  </div>
+  <div class="desc">{{ now.desc }}</div>
+  <div class="stripe gray">
+    <span class="v"><span class="wi">{{ g('wi-humidity') }}</span>{{ now.humidity }} %</span>
+    <span class="v"><span class="wi">{{ g('wi-strong-wind') }}</span>{{ now.wind }} m/s</span>
+    <span class="v"><span class="wi">{{ g('wi-raindrop') }}</span>{{ now.precip }} mm</span>
+  </div>
+  <div class="feels">Føles som <b>{{ now.feels }}</b></div>
+</div>
+
+<div class="box" id="sun">
+  <div class="date">{{ sun.date }}</div>
+  <div class="row"><span class="wi">{{ g('wi-sunrise') }}</span><div><div class="lbl">Soloppgang</div><div class="val">{{ sun.rise }}</div></div></div>
+  <div class="row"><span class="wi">{{ g('wi-sunset') }}</span><div><div class="lbl">Solnedgang</div><div class="val">{{ sun.set }}</div></div></div>
+  <div class="row"><span class="wi">{{ g('wi-time-4') }}</span><div><div class="lbl">Dagslengde</div><div class="val" style="font-size:18px">{{ sun.length }}</div></div></div>
+  <div class="upd">Oppdatert {{ updated }}</div>
+</div>
+
+<div class="box" id="month">
+  <h2>{{ month.title }}</h2>
+  <table>
+    <tr><th class="wk">Uke</th>{% for d in ["M","T","O","T","F","L","S"] %}<th>{{ d }}</th>{% endfor %}</tr>
+    {% for wk in month.weeks %}
+    <tr><td class="wk">{{ wk.num }}</td>
+      {% for c in wk.days %}<td class="{{ c.cls }}"><span>{{ c.day }}</span></td>{% endfor %}
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+<div id="battery" class="{{ 'reserved' if bat.preview }}">{{ bat.text }}</div>
+
+<div class="box" id="fc">
+  {% for d in days %}
+  <div class="day{{ ' today' if loop.first }}">
+    <div class="name">{{ d.name }}</div>
+    <div class="icon wi">{{ d.icon }}</div>
+    <div class="desc">{{ d.desc }}</div>
+    <div class="mm">{{ d.tmax }} <span class="min">/ {{ d.tmin }}</span></div>
+    <div class="pr"><span class="wi">{{ g('wi-raindrop') }}</span> {{ d.precip }} mm</div>
+    <div class="ss"><span class="wi">{{ g('wi-sunrise') }}</span>{{ d.rise }}<br><span class="wi">{{ g('wi-sunset') }}</span>{{ d.set }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+</body></html>

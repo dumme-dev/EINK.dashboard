@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="no"><head><meta charset="utf-8">
+<style>
+{% include "base.css" %}
+#grid { position: absolute; left: 0; top: 0; width: 800px; height: {{ L.footer_top }}px; }
+.hdr { position: absolute; top: 4px; height: {{ L.hdr_h - 6 }}px; text-align: center; font-size: 15px; font-weight: 700;
+       line-height: {{ L.hdr_h - 6 }}px; border-radius: 5px; }
+.hdr.today { background: #000; color: #fff; font-weight: 800; }
+.vline { position: absolute; width: 1px; background: #000; }
+.hline { position: absolute; height: 1px; background: #000; }
+.hline.half { background: #999; }
+.hlabel { position: absolute; width: {{ L.time_w - 6 }}px; text-align: right; font-size: 11px; font-weight: 600; }
+.todaybg { position: absolute; }
+.allday { position: absolute; height: {{ L.lane_h - 3 }}px; background: #000; color: #fff; font-size: 11px;
+          font-weight: 700; line-height: {{ L.lane_h - 3 }}px; padding: 0 5px; white-space: nowrap; overflow: hidden;
+          border-radius: 3px; }
+.allday.cont-l { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.allday.cont-r { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.more { position: absolute; font-size: 10px; font-weight: 700; }
+.ev { position: absolute; background: #000; color: #fff; border-radius: 3px; padding: 1px 4px; overflow: hidden;
+      font-size: 11px; line-height: 13px; border: 1px solid #fff; }
+.ev b { font-weight: 700; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev .t { font-size: 10px; font-weight: 400; white-space: nowrap; }
+.nowline { position: absolute; height: 3px; background: #000; }
+.nowdot { position: absolute; width: 9px; height: 9px; border-radius: 50%; background: #000; }
+#footer { position: absolute; left: 0; top: {{ L.footer_top }}px; width: 800px; height: {{ 480 - L.footer_top }}px;
+          border-top: 2px solid #000; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; }
+#footer .wk { font-size: 17px; font-weight: 800; }
+#footer .upd { font-size: 11px; }
+</style></head>
+<body>
+<div id="grid">
+  {% for c in cols %}
+    {% if c.today %}<div class="todaybg light" style="left:{{ c.x }}px; top:{{ L.hdr_h }}px; width:{{ c.w }}px; height:{{ L.footer_top - L.hdr_h }}px"></div>{% endif %}
+    <div class="hdr{{ ' today' if c.today }}" style="left:{{ c.x + 3 }}px; width:{{ c.w - 6 }}px">{{ c.label }}</div>
+  {% endfor %}
+
+  {# horisontale linjer: under header, under heldagsrad, hver time #}
+  <div class="hline" style="left:0; width:800px; top:{{ L.hdr_h }}px"></div>
+  <div class="hline" style="left:0; width:800px; top:{{ L.grid_top - 1 }}px; height:2px"></div>
+  {% for h in hours %}
+    {% if not loop.first %}<div class="hline{{ ' half' }}" style="left:{{ L.time_w }}px; width:{{ 800 - L.time_w }}px; top:{{ h.y }}px"></div>{% endif %}
+    <div class="hlabel" style="left:0; top:{{ h.y + 1 }}px">{{ h.label }}</div>
+  {% endfor %}
+  {% for c in cols %}<div class="vline" style="left:{{ c.x }}px; top:{{ L.hdr_h }}px; height:{{ L.footer_top - L.hdr_h }}px"></div>{% endfor %}
+  <div class="hlabel" style="left:0; top:{{ L.hdr_h + 4 }}px; font-size:10px">Hele<br>dagen</div>
+
+  {% for a in alldays %}
+    <div class="allday {{ a.cls }}" style="left:{{ a.x }}px; top:{{ a.y }}px; width:{{ a.w }}px">{{ a.title }}</div>
+  {% endfor %}
+  {% for m in more %}<div class="more" style="left:{{ m.x }}px; top:{{ m.y }}px">{{ m.text }}</div>{% endfor %}
+
+  {% for e in events %}
+    <div class="ev" style="left:{{ e.x }}px; top:{{ e.y }}px; width:{{ e.w }}px; height:{{ e.h }}px">
+      <b>{{ e.title }}</b>{% if e.h >= 26 %}<span class="t">{{ e.time }}</span>{% endif %}
+    </div>
+  {% endfor %}
+
+  {% if nowline %}
+    <div class="nowline" style="left:{{ nowline.x }}px; top:{{ nowline.y - 1 }}px; width:{{ nowline.w }}px"></div>
+    <div class="nowdot" style="left:{{ nowline.x - 4 }}px; top:{{ nowline.y - 4 }}px"></div>
+  {% endif %}
+</div>
+<div id="footer"><span class="wk">{{ footer }}</span><span class="upd">Oppdatert {{ updated }}</span></div>
+</body></html>

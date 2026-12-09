@@ -1,0 +1,15 @@
+@font-face { font-family: "Inter"; font-weight: 400; src: url("{{ assets }}/fonts/inter-400.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; src: url("{{ assets }}/fonts/inter-600.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 700; src: url("{{ assets }}/fonts/inter-700.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 800; src: url("{{ assets }}/fonts/inter-800.woff2") format("woff2"); }
+@font-face { font-family: "WI"; src: url("{{ assets }}/fonts/weathericons.woff2") format("woff2"); }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 800px; height: 480px; overflow: hidden; background: #fff; color: #000; }
+body { font-family: "Inter", sans-serif; font-size: 14px; line-height: 1.2; position: relative;
+       font-variant-numeric: tabular-nums; }
+.wi { font-family: "WI"; font-weight: normal; line-height: 1; }
+.box { position: absolute; border: 2px solid #000; border-radius: 8px; overflow: hidden; }
+.gray { background: #b4b4b4; }
+.light { background: #d2d2d2; }
+.reserved { outline: 1px dashed #888; }

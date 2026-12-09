@@ -1,0 +1,64 @@
+name: Rendre dashbord
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"   # GitHub kan forsinke planlagte kjøringer med flere minutter
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["render/**", "requirements.txt", ".github/workflows/render.yml"]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Installer avhengigheter
+        run: pip install -r requirements.txt
+
+      - name: Hurtiglager for Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
+
+      - name: Installer Chromium
+        run: python -m playwright install --with-deps chromium
+
+      - name: Rendre bilder
+        env:
+          ICAL_URL: ${{ secrets.ICAL_URL }}
+          PATH_TOKEN: ${{ secrets.PATH_TOKEN }}
+          IMAGE_KEY: ${{ secrets.IMAGE_KEY }}
+          WEATHER_LAT: ${{ secrets.WEATHER_LAT }}
+          WEATHER_LON: ${{ secrets.WEATHER_LON }}
+        run: python render/dashboard.py --production --site site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+          retention-days: 1
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/deploy-pages@v4
