@@ -9,6 +9,7 @@
 
 #include <Arduino.h>
 #include <HTTPClient.h>
+#include <LittleFS.h>
 #include <SPI.h>
 #include <TFT_eSPI.h>
 #include <WiFi.h>
@@ -27,7 +28,10 @@
 // ---------------------------------------------------------------- oppsett
 static const char *TZ_OSLO = "CET-1CEST,M3.5.0,M10.5.0/3";
 static const uint32_t UPDATE_MINUTES = 30;
-static const uint32_t RETRY_MINUTES = 10;   // ved feil (Wi-Fi/HTTP)
+static const uint32_t RETRY_MINUTES = 10;       // ved de første feilene (Wi-Fi/HTTP)
+static const uint32_t RETRY_SLOW_MINUTES = 60;  // når feilen har vart en stund
+static const uint8_t FAILS_BEFORE_BANNER = 3;   // så mange feil på rad før feilmelding vises
+static const char *LAST_IMAGE = "/last.bin";    // siste viste bilde (1 byte skjerm + 48 000 byte)
 static const int NIGHT_START = 23, NIGHT_END = 6;
 
 static const int W = 800, H = 480;
@@ -53,6 +57,9 @@ RTC_DATA_ATTR uint8_t nextScreen = 0;
 RTC_DATA_ATTR int8_t shownScreen = -1;
 RTC_DATA_ATTR uint8_t shownHash[32];
 RTC_DATA_ATTR char shownEtag[80];
+RTC_DATA_ATTR uint16_t failCount = 0;
+RTC_DATA_ATTR time_t firstFailAt = 0;
+RTC_DATA_ATTR bool bannerShown = false;
 
 EPaper epaper;
 
@@ -224,20 +231,90 @@ static bool decode(const uint8_t *buf, size_t len, uint8_t *plain) {
   return st == PSA_SUCCESS && outLen == PLAIN_LEN;
 }
 
-static void show(const uint8_t *plain, int screen, float vbat) {
+// Tegner bildet (kan være nullptr = blank), batterifelt på værskjermen og valgfritt feilbanner.
+static void show(const uint8_t *plain, int screen, float vbat, const char *banner = nullptr) {
   epaper.begin();
   epaper.setRotation(0);
   epaper.fillScreen(TFT_WHITE);
-  epaper.drawBitmap(0, 0, plain, W, H, TFT_BLACK);
-  if (screen == 0) {
+  if (plain) epaper.drawBitmap(0, 0, plain, W, H, TFT_BLACK);
+  epaper.setTextColor(TFT_BLACK, TFT_WHITE);
+  if (screen == 0 && plain) {
     char txt[32];
     snprintf(txt, sizeof(txt), "Batteri %d %%", batteryPercent(vbat));
     epaper.fillRect(BAT_X, BAT_Y, BAT_W, BAT_H, TFT_WHITE);
-    epaper.setTextColor(TFT_BLACK, TFT_WHITE);
     epaper.drawRightString(txt, BAT_X + BAT_W - 2, BAT_Y + 2, 2);
+  }
+  if (banner && !plain) {
+    // Ingen lagret bilde å vise: enkel statusside
+    epaper.drawCentreString("Ingen kontakt med serveren", W / 2, 190, 4);
+    epaper.drawCentreString(banner, W / 2, 240, 2);
+    epaper.drawCentreString("Proever igjen hver time. Trykk KEY2/KEY3 for aa proeve naa.", W / 2, 270, 2);
+  } else if (banner) {
+    // Hvit boks med svart ramme nederst på midten (innebygd font: bare ASCII)
+    const int bw = 520, bh = 34, bx = (W - bw) / 2, by = H - bh - 6;
+    epaper.fillRect(bx, by, bw, bh, TFT_WHITE);
+    epaper.drawRect(bx, by, bw, bh, TFT_BLACK);
+    epaper.drawRect(bx + 1, by + 1, bw - 2, bh - 2, TFT_BLACK);
+    epaper.drawCentreString(banner, W / 2, by + 9, 2);
   }
   epaper.update();
   epaper.sleep();
+}
+
+static void saveLastImage(const uint8_t *plain, int screen) {
+  if (!LittleFS.begin(true)) return;
+  File f = LittleFS.open(LAST_IMAGE, "w");
+  if (f) {
+    f.write((uint8_t)screen);
+    f.write(plain, PLAIN_LEN);
+    f.close();
+  }
+  LittleFS.end();
+}
+
+static bool loadLastImage(uint8_t *plain, int *screen) {
+  if (!LittleFS.begin(true)) return false;
+  bool ok = false;
+  File f = LittleFS.open(LAST_IMAGE, "r");
+  if (f && f.size() == PLAIN_LEN + 1) {
+    *screen = f.read();
+    ok = f.read(plain, PLAIN_LEN) == PLAIN_LEN;
+  }
+  if (f) f.close();
+  LittleFS.end();
+  return ok;
+}
+
+// Feil: tell opp, vis feilbanner over siste bilde (etter noen feil på rad, eller straks ved
+// knappetrykk), og sov lenger etter hvert.
+[[noreturn]] static void handleFailure(const char *reason, int screen, float vbat, bool forced) {
+  failCount++;
+  if (failCount == 1) firstFailAt = timeValid() ? time(nullptr) : 0;
+  Serial.printf("Feil #%u: %s\n", failCount, reason);
+
+  if (forced || (failCount >= FAILS_BEFORE_BANNER && !bannerShown)) {
+    char banner[80];
+    if (firstFailAt) {
+      struct tm lt;
+      localtime_r(&firstFailAt, &lt);
+      snprintf(banner, sizeof(banner), "Ingen nye data siden %02d.%02d kl. %02d:%02d (%s)", lt.tm_mday,
+               lt.tm_mon + 1, lt.tm_hour, lt.tm_min, reason);
+    } else {
+      snprintf(banner, sizeof(banner), "Ingen nye data (%s)", reason);
+    }
+    uint8_t *last = (uint8_t *)ps_malloc(PLAIN_LEN);
+    if (!last) last = (uint8_t *)malloc(PLAIN_LEN);
+    int lastScreen = -1;
+    bool have = last && loadLastImage(last, &lastScreen);
+    show(have ? last : nullptr, have ? lastScreen : -1, vbat, banner);
+    bannerShown = true;
+  }
+
+  uint64_t s;
+  if (failCount >= FAILS_BEFORE_BANNER) s = secondsUntilNextWake(RETRY_SLOW_MINUTES);
+  else if (screen == NIGHT) s = RETRY_MINUTES * 60ULL;  // nattskjermen mangler: prøv snart igjen
+  else s = secondsUntilNextWake(RETRY_MINUTES);
+  goToSleep(s);
 }
 
 // ---------------------------------------------------------------- hovedløp
@@ -272,13 +349,7 @@ void setup() {
   int batMv = (int)(vbat * 1000);
   Serial.printf("Batteri: %.3f V (%d %%)\n", vbat, batteryPercent(vbat));
 
-  // Ved feil: prøv igjen om 10 min (også om natten hvis nattskjermen mangler)
-  const uint64_t retry = (screen == NIGHT) ? RETRY_MINUTES * 60ULL : secondsUntilNextWake(RETRY_MINUTES);
-
-  if (!connectWifi()) {
-    Serial.println("Wi-Fi feilet");
-    goToSleep(retry);
-  }
+  if (!connectWifi()) handleFailure("Wi-Fi", screen, vbat, forced);
   syncTime();
 
   uint8_t *buf = (uint8_t *)ps_malloc(ENC_LEN);
@@ -301,12 +372,19 @@ void setup() {
 
   if (code == 304) {
     Serial.println("Uendret (304)");
+    failCount = 0;
+    bannerShown = false;
     goToSleep(next);
   }
-  if (code != 200 || !decode(buf, len, plain)) {
-    Serial.printf("Nedlasting/dekoding feilet (kode %d, %u byte)\n", code, (unsigned)len);
-    goToSleep(retry);
+  if (code != 200) {
+    char reason[24];
+    if (code < 0) snprintf(reason, sizeof(reason), "nettverksfeil");
+    else snprintf(reason, sizeof(reason), "HTTP %d", code);
+    handleFailure(reason, screen, vbat, forced);
   }
+  if (!decode(buf, len, plain)) handleFailure("ugyldig bilde", screen, vbat, forced);
+  failCount = 0;
+  bannerShown = false;
 
   uint8_t hash[32] = {0};
   size_t hashLen = 0;
@@ -317,6 +395,7 @@ void setup() {
   } else {
     Serial.println("Oppdaterer skjermen");
     show(plain, screen, vbat);
+    saveLastImage(plain, screen);
     memcpy(shownHash, hash, 32);
     shownScreen = screen;
     strlcpy(shownEtag, etag.c_str(), sizeof(shownEtag));
