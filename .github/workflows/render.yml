@@ -2,7 +2,7 @@ name: Rendre dashbord
 
 on:
   schedule:
-    - cron: "*/15 * * * *"   # GitHub kan forsinke planlagte kjøringer med flere minutter
+    - cron: "5,35 * * * *"   # hver halvtime (kortet henter hver halvtime); GitHub kan forsinke kjøringer
   workflow_dispatch:
   push:
     branches: [main]

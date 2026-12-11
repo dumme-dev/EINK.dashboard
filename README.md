@@ -1,7 +1,7 @@
 # E-ink-dashbord uten egen server
 
 Seeed "TRMNL 7.5" (OG) DIY Kit" (XIAO ESP32-S3 Plus + 7,5" 800x480) som viser
-værstasjon og ukekalender. GitHub Actions rendrer bildene hvert 15. minutt og
+værstasjon og ukekalender. GitHub Actions rendrer bildene hver halvtime og
 publiserer dem på GitHub Pages. Kortet henter et ferdig 1-bit bilde hvert 30. minutt.
 
 ```
